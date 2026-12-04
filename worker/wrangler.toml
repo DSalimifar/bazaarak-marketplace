@@ -2,6 +2,11 @@ name = "bazaarak-marketplace"
 main = "src/index.js"
 compatibility_date = "2026-11-10"
 
+# Serve the marketplace on its own subdomain of dysgroup.ir (same origin => login cookie works).
+routes = [
+  { pattern = "bazaarak.dysgroup.ir", custom_domain = true }
+]
+
 [assets]
 directory = "../public"
 binding = "ASSETS"
