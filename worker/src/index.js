@@ -1,6 +1,7 @@
 const SESSION_COOKIE = "__Host-bazaarak_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const PASSWORD_ITERATIONS = 310000;
+// Cloudflare Workers WebCrypto supports at most 100000 PBKDF2 iterations.
+const PASSWORD_ITERATIONS = 100000;
 const encoder = new TextEncoder();
 const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
@@ -26,7 +27,7 @@ export function normalizeIranianPhone(value) {
 }
 function validPassword(p){return typeof p==="string"&&p.length>=12&&p.length<=128;}
 async function hashPassword(password){if(!validPassword(password))throw new Error("رمز عبور باید حداقل ۱۲ نویسه باشد.");const salt=crypto.getRandomValues(new Uint8Array(16));const k=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:PASSWORD_ITERATIONS},k,256);return `pbkdf2_sha256$${PASSWORD_ITERATIONS}$${b64url(salt)}$${b64url(new Uint8Array(bits))}`;}
-async function verifyPassword(password,stored){if(typeof password!=="string"||typeof stored!=="string")return false;const p=stored.split("$");if(p.length!==4||p[0]!=="pbkdf2_sha256")return false;const n=Number(p[1]);if(!Number.isInteger(n)||n<100000||n>600000)return false;try{const salt=fromB64url(p[2]),expected=fromB64url(p[3]);if(salt.length!==16||expected.length!==32)return false;const k=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveBits"]);const actual=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:n},k,256));let d=0;for(let i=0;i<32;i++)d|=actual[i]^expected[i];return d===0;}catch{return false;}}
+async function verifyPassword(password,stored){if(typeof password!=="string"||typeof stored!=="string")return false;const p=stored.split("$");if(p.length!==4||p[0]!=="pbkdf2_sha256")return false;const n=Number(p[1]);if(!Number.isInteger(n)||n<1000||n>100000)return false;try{const salt=fromB64url(p[2]),expected=fromB64url(p[3]);if(salt.length!==16||expected.length!==32)return false;const k=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveBits"]);const actual=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:n},k,256));let d=0;for(let i=0;i<32;i++)d|=actual[i]^expected[i];return d===0;}catch{return false;}}
 function cookie(request,name){for(const part of (request.headers.get("Cookie")||"").split(";")){const i=part.indexOf("=");if(i>0&&part.slice(0,i).trim()===name)return part.slice(i+1).trim();}return null;}
 const setCookie=t=>`${SESSION_COOKIE}=${t}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_SECONDS}`;
 const clearCookie=()=>`${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
