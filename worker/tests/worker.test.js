@@ -112,3 +112,34 @@ test("JSON null and array bodies are rejected cleanly", async () => {
     assert.equal(res.status, 400);
   }
 });
+
+test("bootstrap admin is disabled when the secret is not configured", async () => {
+  const DB = { prepare: () => ({}) };
+  const res = await worker.fetch(new Request("https://market.example/api/admin/bootstrap", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer anything" },
+    body: JSON.stringify({})
+  }), { DB });
+  assert.equal(res.status, 404);
+});
+
+test("bootstrap admin rejects a wrong secret", async () => {
+  const DB = { prepare: () => ({ bind: () => ({ first: async () => ({ attempts: 1 }) }) }) };
+  const res = await worker.fetch(new Request("https://market.example/api/admin/bootstrap", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer wrong-secret" },
+    body: JSON.stringify({ phone: "09123456789", password: "a-long-password-123" })
+  }), { DB, SESSION_SECRET: "s".repeat(40), BOOTSTRAP_ADMIN_SECRET: "b".repeat(40) });
+  assert.equal(res.status, 401);
+});
+
+test("missing SESSION_SECRET gives a clear 503 instead of a generic 500", async () => {
+  const DB = { prepare: () => ({}) };
+  const res = await worker.fetch(new Request("https://market.example/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "09123456789", password: "a-long-password-123" })
+  }), { DB });
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /SESSION_SECRET/);
+});
